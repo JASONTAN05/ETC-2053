@@ -1,0 +1,157 @@
+userPrompt: DB "Enter item ID (1-8) or 'V': "
+price: DB "Price: 00"
+error: DB "Error"
+maxID: DB "Max Item ID: 0"
+
+
+inventory:
+    DB 1
+    DB 24
+    DB 2
+    DB 11
+    DB 3
+    DB 44
+    DB 4
+    DB 49
+    DB 5
+    DB 23
+    DB 6
+    DB 6
+    DB 7
+    DB 34
+    DB 8
+    DB 64
+
+
+; ================= CODE SECTION =================
+
+start:
+    ; ----- DISPLAY PROMPT -----
+    MOV AH, 0x13            
+    MOV CX, 28             
+    MOV BX, 0               
+    MOV ES, BX              
+    MOV BP, OFFSET userPrompt    
+    MOV DL, 0               
+    int 0x10  
+
+
+    ; ----- READ INPUT -----
+    MOV AH, 0x01
+    INT 0x21              ; AL = ASCII key
+
+    CMP AL, 0x56          ; 'V'
+    JE find_max_price
+
+    CMP AL, 0x31          ; '1'
+    JB invalid
+    CMP AL, 0x38          ; '8'
+    JA invalid
+
+    SUB AL, 0x30          ; ASCII → number
+    MOV BL, AL
+    JMP find_price
+    JMP halt
+
+; ================= FIND ITEM PRICE =================
+find_price:
+    MOV SI, OFFSET inventory
+    MOV CX, 8
+
+search_loop:
+    MOV AL, byte [SI]
+    CMP AL, BL
+    JE found_item
+    ADD SI, 2
+    LOOP search_loop
+    JMP invalid
+
+found_item:
+    INC SI
+    MOV AL, byte [SI]
+    JMP show_price
+
+
+find_max_price:
+    MOV SI, OFFSET inventory
+    MOV CX, 8
+
+    MOV BL, 0          ; BL = max price
+    MOV BH, 0          ; BH = item ID with max price
+
+max_loop:
+    MOV AL, byte [SI]  ; AL = item ID
+    INC SI
+    MOV DL, byte [SI]  ; DL = price
+
+    CMP DL, BL
+    JBE skip
+
+    MOV BL, DL         ; update max price
+    MOV BH, AL         ; update corresponding item ID
+
+skip:
+    INC SI
+    LOOP max_loop
+
+    ; -----------------------------
+    ; Write item ID into string
+    ; -----------------------------
+    MOV AL, BH
+    ADD AL, 0x30
+    MOV SI, OFFSET maxID
+    ADD SI, 13          ; position of digit
+    MOV byte [SI], AL
+
+    ; -----------------------------
+    ; Display result
+    ; -----------------------------
+    MOV AH, 0x13
+    MOV CX, 14
+    MOV BX, 0
+    MOV ES, BX
+    MOV BP, OFFSET maxID
+    MOV DL, 0
+    INT 0x10
+
+    JMP halt
+
+; ================= DISPLAY PRICE =================
+show_price:
+    MOV AH, 0
+    MOV BL, 10             ; Divide 10, convert hex to dec
+    DIV BL                 ; AL = tens, AH = units
+
+    OR AL, 0x30            ; convert to ASCII
+    OR AH, 0x30
+
+    MOV SI, OFFSET price
+    ADD SI, 7
+    MOV byte [SI], AL
+    INC SI
+    MOV byte [SI], AH
+
+    MOV AH, 0x13            
+    MOV CX, 9             
+    MOV BX, 0               
+    MOV ES, BX              
+    MOV BP, OFFSET price    
+    MOV DL, 0               
+    int 0x10  
+
+    JMP halt
+
+
+; ================= ERROR =================
+invalid:
+    MOV AH, 0x13            
+    MOV CX, 5             
+    MOV BX, 0               
+    MOV ES, BX              
+    MOV BP, OFFSET error    
+    MOV DL, 0               
+    int 0x10  
+
+; ================= END =================
+halt:
+    HLT
